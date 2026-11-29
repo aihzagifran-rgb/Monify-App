@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>DompetBulanan — Catatan Keuangan & Simulasi</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- HALAMAN AUTENTIKASI (SIGN IN / REGISTER) -->
+  <main id="authView" class="auth-wrapper">
+    <section class="auth-card">
+      <div class="brand-badge">DompetBulanan</div>
+      <h1>Kelola Keuangan Lebih Terukur</h1>
+      <p class="subtitle">1 akun = 1 ruang catatan keuangan pribadi yang tersinkronisasi di semua perangkat Anda.</p>
+
+      <div class="auth-tabs">
+        <button type="button" id="tabLogin" class="tab-btn active">Masuk (Sign In)</button>
+        <button type="button" id="tabRegister" class="tab-btn">Daftar Akun Baru</button>
+      </div>
+
+      <form id="authForm" class="stack-form">
+        <div class="form-group">
+          <label for="authUsername">Username</label>
+          <input type="text" id="authUsername" placeholder="contoh: andi_keuangan" minlength="3" required autocomplete="username" />
+          <small class="hint">Gunakan huruf kecil, angka, titik, atau garis bawah tanpa spasi.</small>
+        </div>
+        <div class="form-group">
+          <label for="authPassword">Password</label>
+          <input type="password" id="authPassword" placeholder="Minimal 6 karakter" minlength="6" required autocomplete="current-password" />
+        </div>
+        <div id="authError" class="alert alert-danger hidden"></div>
+        <button type="submit" id="authSubmitBtn" class="btn btn-primary btn-block">Masuk ke Catatan</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- HALAMAN UTAMA APLIKASI -->
+  <div id="appView" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <span class="app-title">DompetBulanan</span>
+          <span id="activeUserLabel" class="user-pill">@user</span>
+        </div>
+        <button type="button" id="logoutBtn" class="btn btn-outline btn-sm">Keluar</button>
+      </div>
+
+      <!-- 2 MENU UTAMA -->
+      <nav class="main-nav">
+        <button type="button" class="nav-btn active" data-target="menuCatatan">Catatan Keuangan</button>
+        <button type="button" class="nav-btn" data-target="menuSimulasi">Simulasi Pengeluaran</button>
+      </nav>
+    </header>
+
+    <main class="container">
+      <!-- ========================================================= -->
+      <!-- MENU A: CATATAN KEUANGAN                                  -->
+      <!-- ========================================================= -->
+      <section id="menuCatatan" class="menu-section">
+        <!-- Filter Bulan & Ringkasan Saldo -->
+        <div class="toolbar-card">
+          <div class="filter-box">
+            <label for="monthFilter">Filter Bulan Laporan:</label>
+            <input type="month" id="monthFilter" />
+          </div>
+          <div id="syncStatus" class="sync-badge">Tersinkronisasi</div>
+        </div>
+
+        <!-- Visual Saldo Terkini & Ringkasan Bulan Aktif -->
+        <div class="summary-grid">
+          <article class="card balance-card">
+            <span class="card-label">Saldo Terkini (Akumulasi Lintas Bulan)</span>
+            <h2 id="currentBalanceDisplay" class="balance-amount">Rp 0</h2>
+            <p class="card-note">Otomatis berkurang setiap ada pengeluaran dan berlanjut ke bulan berikutnya.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-label">Pemasukan Bulan Ini</span>
+            <h3 id="monthIncomeDisplay" class="stat-amount text-success">Rp 0</h3>
+            <small id="monthSelectedLabel" class="muted">Periode aktif</small>
+          </article>
+
+          <article class="card">
+            <span class="card-label">Pengeluaran Bulan Ini</span>
+            <h3 id="monthExpenseDisplay" class="stat-amount text-danger">Rp 0</h3>
+            <small id="monthNetDisplay" class="muted">Selisih bulan ini: Rp 0</small>
+          </article>
+        </div>
+
+        <!-- Baris 1: Input Pemasukan / Saldo Awal & Input Pengeluaran -->
+        <div class="two-col-grid">
+          <!-- Form Pemasukan / Saldo Awal -->
+          <article class="card">
+            <div class="card-header">
+              <h3>1. Input Saldo Pemasukan</h3>
+            </div>
+            <form id="incomeForm" class="stack-form">
+              <div class="form-group">
+                <label for="incomeType">Jenis Pemasukan</label>
+                <select id="incomeType">
+                  <option value="Saldo Awal">Saldo Awal (Pondasi Awal)</option>
+                  <option value="Gaji / Pemasukan Rutin">Gaji / Pemasukan Rutin</option>
+                  <option value="Pemasukan Tambahan">Pemasukan Tambahan</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="incomeAmount">Nominal (Rp)</label>
+                  <input type="number" id="incomeAmount" min="1" step="100" placeholder="5000000" required />
+                </div>
+                <div class="form-group">
+                  <label for="incomeDate">Tanggal</label>
+                  <input type="date" id="incomeDate" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="incomeNote">Keterangan</label>
+                <input type="text" id="incomeNote" placeholder="Contoh: Saldo awal mulai pencatatan" />
+              </div>
+              <button type="submit" class="btn btn-success btn-block">+ Tambah Saldo Pemasukan</button>
+            </form>
+          </article>
+
+          <!-- Form Pengeluaran Kategori / Sub-Kategori -->
+          <article class="card">
+            <div class="card-header">
+              <h3>2. Input Pengeluaran Harian / Lainnya</h3>
+            </div>
+            <form id="expenseForm" class="stack-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="expenseCategory">Kategori</label>
+                  <select id="expenseCategory" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="expenseSubCategory">Sub-Kategori</label>
+                  <select id="expenseSubCategory" required></select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="expenseAmount">Nominal (Rp)</label>
+                  <input type="number" id="expenseAmount" min="1" step="100" placeholder="75000" required />
+                </div>
+                <div class="form-group">
+                  <label for="expenseDate">Tanggal</label>
+                  <input type="date" id="expenseDate" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="expenseNote">Catatan Singkat</label>
+                <input type="text" id="expenseNote" placeholder="Contoh: Belanja mingguan / kopi" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">- Catat Pengeluaran</button>
+            </form>
+          </article>
+        </div>
+
+        <!-- Visual Total Pengeluaran per Kategori & Warning Merah -->
+        <article class="card">
+          <div class="card-header space-between">
+            <div>
+              <h3>3. Visual Pengeluaran & Target per Kategori</h3>
+              <p class="muted">Indikator otomatis berubah <strong class="text-danger">MERAH</strong> saat pengeluaran mencapai &ge; 80% target.</p>
+            </div>
+          </div>
+          <div id="categoryProgressList" class="category-grid"></div>
+        </article>
+
+        <!-- Pengaturan Kategori, Sub-Kategori & Target Pengeluaran -->
+        <article class="card">
+          <div class="card-header">
+            <h3>4. Kelola Kategori, Sub-Kategori & Target Bulanan</h3>
+            <p class="muted">Tambahkan kategori manual (misal: Belanja bulanan, Hiburan) beserta sub-kategori dan batas targetnya.</p>
+          </div>
+          <form id="categoryForm" class="inline-grid-form">
+            <input type="text" id="newCatName" placeholder="Nama Kategori (mis. Belanja Bulanan)" required />
+            <input type="text" id="newCatSubs" placeholder="Sub-kategori pisah koma (Makanan, Skincare)" required />
+            <input type="number" id="newCatTarget" min="0" step="1000" placeholder="Target Maksimal (Rp)" required />
+            <button type="submit" class="btn btn-primary">Simpan Kategori</button>
+          </form>
+          <div id="manageCategoryList" class="chip-list"></div>
+        </article>
+
+        <!-- Kebutuhan Primer Fleksibel Tiap Bulan -->
+        <article class="card">
+          <div class="card-header space-between">
+            <div>
+              <h3>5. Daftar Kebutuhan Primer Bulan Ini</h3>
+              <p class="muted">Sesuaikan daftar kebutuhan wajib bulan ini (bisa ditambah, diubah nominalnya, atau dihapus sesuai kondisi bulan berjalan).</p>
+            </div>
+            <button type="button" id="copyPrevPrimerBtn" class="btn btn-outline btn-sm">Salin dari Bulan Lalu</button>
+          </div>
+
+          <form id="primerForm" class="inline-grid-form">
+            <input type="text" id="primerName" placeholder="Nama kebutuhan primer (mis. Listrik, Beras, Kos)" required />
+            <input type="number" id="primerAmount" min="1" step="100" placeholder="Nominal (Rp)" required />
+            <button type="submit" class="btn btn-primary">+ Tambah Item Primer</button>
+          </form>
+
+          <div id="primerList" class="primer-list"></div>
+        </article>
+
+        <!-- Riwayat Transaksi Bulan Terpilih -->
+        <article class="card">
+          <div class="card-header space-between">
+            <h3>6. Jejak Transaksi Bulan Terpilih</h3>
+            <span id="txCountBadge" class="badge">0 transaksi</span>
+          </div>
+          <div class="table-responsive">
+            <table class="tx-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Tipe</th>
+                  <th>Kategori / Sub-Kategori</th>
+                  <th>Catatan</th>
+                  <th class="text-right">Nominal</th>
+                  <th class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="transactionTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- MENU B: SIMULASI PENGELUARAN (50 / 30 / 20)               -->
+      <!-- ========================================================= -->
+      <section id="menuSimulasi" class="menu-section hidden">
+        <article class="card sim-hero-card">
+          <h2>Kalkulator Simulasi Pengeluaran (50 / 30 / 20)</h2>
+          <p class="muted">Masukkan nominal saldo yang ingin disimulasikan untuk melihat batas aman pembagian anggaran bulanan Anda.</p>
+
+          <div class="sim-input-box">
+            <label for="simBalanceInput">Nominal Saldo Simulasi (Rp)</label>
+            <input type="number" id="simBalanceInput" min="0" step="10000" placeholder="Contoh: 5000000" />
+            <div class="quick-fill">
+              <button type="button" class="btn btn-outline btn-sm" id="useCurrentBalanceBtn">Gunakan Saldo Terkini Saya</button>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <div class="sim-box sim-primer">
+              <div class="sim-percent">50%</div>
+              <h3>Kebutuhan Primer</h3>
+              <p class="sim-nominal" id="simPrimerResult">Rp 0</p>
+              <small>Makan pokok, tempat tinggal, listrik/air, transportasi wajib, dan tagihan rutin.</small>
+            </div>
+
+            <div class="sim-box sim-wants">
+              <div class="sim-percent">30%</div>
+              <h3>Kebutuhan Tambahan</h3>
+              <p class="sim-nominal" id="simWantsResult">Rp 0</p>
+              <small>Hiburan, layanan streaming, comfort food, hobi, dan dana tak terduga.</small>
+            </div>
+
+            <div class="sim-box sim-savings">
+              <div class="sim-percent">20%</div>
+              <h3>Tabungan</h3>
+              <p class="sim-nominal" id="simSavingsResult">Rp 0</p>
+              <small>Dana darurat, tabungan jangka panjang, atau investasi masa depan.</small>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
