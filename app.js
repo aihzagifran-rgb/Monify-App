@@ -10,7 +10,6 @@ import {
   getFirestore,
   doc,
   setDoc,
-  getDoc,
   addDoc,
   updateDoc,
   deleteDoc,
@@ -45,11 +44,9 @@ let isRegisterMode = false;
 let selectedMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
 let allTransactions = [];
 let allCategories = [];
-let monthPrimerItems = [];
 
 let unsubTx = null;
 let unsubCat = null;
-let unsubPrimer = null;
 
 // Kategori bawaan saat akun baru pertama kali dibuat
 const DEFAULT_CATEGORIES = [
@@ -85,12 +82,6 @@ function formatRupiah(num) {
 function usernameToEmail(username) {
   const clean = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
   return `${clean}@dompetbulanan.app`;
-}
-
-function getPrevMonthKey(monthKey) {
-  const [y, m] = monthKey.split("-").map(Number);
-  const d = new Date(y, m - 2, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 function todayISO() {
@@ -237,9 +228,6 @@ function setupAppDefaults() {
 document.getElementById("monthFilter").addEventListener("change", (e) => {
   if (!e.target.value) return;
   selectedMonth = e.target.value;
-  if (currentUser) {
-    subscribeMonthPrimer(currentUser.uid, selectedMonth);
-  }
   renderAll();
 });
 
@@ -249,10 +237,8 @@ document.getElementById("monthFilter").addEventListener("change", (e) => {
 function cleanupListeners() {
   if (unsubTx) unsubTx();
   if (unsubCat) unsubCat();
-  if (unsubPrimer) unsubPrimer();
   allTransactions = [];
   allCategories = [];
-  monthPrimerItems = [];
 }
 
 function subscribeUserData(uid) {
@@ -272,22 +258,10 @@ function subscribeUserData(uid) {
     populateCategorySelects();
     renderAll();
   });
-
-  // 3. Kebutuhan Primer Bulan Terpilih
-  subscribeMonthPrimer(uid, selectedMonth);
-}
-
-function subscribeMonthPrimer(uid, monthKey) {
-  if (unsubPrimer) unsubPrimer();
-  const primerDocRef = doc(db, "users", uid, "primerPlans", monthKey);
-  unsubPrimer = onSnapshot(primerDocRef, (snap) => {
-    monthPrimerItems = snap.exists() ? snap.data().items || [] : [];
-    renderPrimerList();
-  });
 }
 
 // =========================================================================
-// 7. INPUT PEMASUKAN, PENGELUARAN, KATEGORI, & PRIMER
+// 7. INPUT PEMASUKAN, PENGELUARAN, & KATEGORI
 // =========================================================================
 // Input Saldo Pemasukan
 document.getElementById("incomeForm").addEventListener("submit", async (e) => {
@@ -411,57 +385,13 @@ document.getElementById("categoryForm").addEventListener("submit", async (e) => 
   e.target.reset();
 });
 
-// Kelola Kebutuhan Primer Tiap Bulan
-document.getElementById("primerForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!currentUser) return;
-
-  const name = document.getElementById("primerName").value.trim();
-  const amount = Number(document.getElementById("primerAmount").value);
-  if (!name || amount <= 0) return;
-
-  const updated = [
-    ...monthPrimerItems,
-    { id: crypto.randomUUID(), name, amount, paid: false }
-  ];
-
-  await setDoc(doc(db, "users", currentUser.uid, "primerPlans", selectedMonth), {
-    items: updated
-  });
-
-  e.target.reset();
-});
-
-document.getElementById("copyPrevPrimerBtn").addEventListener("click", async () => {
-  if (!currentUser) return;
-  const prevKey = getPrevMonthKey(selectedMonth);
-  const prevSnap = await getDoc(doc(db, "users", currentUser.uid, "primerPlans", prevKey));
-
-  if (!prevSnap.exists() || !(prevSnap.data().items || []).length) {
-    alert(`Belum ada daftar kebutuhan primer pada bulan ${prevKey}.`);
-    return;
-  }
-
-  const copied = prevSnap.data().items.map((item) => ({
-    id: crypto.randomUUID(),
-    name: item.name,
-    amount: item.amount,
-    paid: false
-  }));
-
-  await setDoc(doc(db, "users", currentUser.uid, "primerPlans", selectedMonth), {
-    items: [...monthPrimerItems, ...copied]
-  });
-});
-
 // =========================================================================
-// 8. RENDER VISUAL SALDO, KATEGORI WARNING MERAH, PRIMER, & TABEL
+// 8. RENDER VISUAL SALDO, KATEGORI WARNING MERAH, & TABEL
 // =========================================================================
 function renderAll() {
   renderBalancesAndSummary();
   renderCategoryVisuals();
   renderManageCategories();
-  renderPrimerList();
   renderTransactionTable();
 }
 
@@ -558,69 +488,6 @@ function renderManageCategories() {
     });
 
     list.appendChild(chip);
-  });
-}
-
-function renderPrimerList() {
-  const container = document.getElementById("primerList");
-  container.innerHTML = "";
-
-  if (!monthPrimerItems.length) {
-    container.innerHTML = `<p class="muted">Belum ada daftar kebutuhan primer untuk bulan ${selectedMonth}.</p>`;
-    return;
-  }
-
-  monthPrimerItems.forEach((item) => {
-    const row = document.createElement("div");
-    row.className = `primer-item ${item.paid ? "paid" : ""}`;
-    row.innerHTML = `
-      <div>
-        <strong>${item.name}</strong> — <span>${formatRupiah(item.amount)}</span>
-        <div><small class="muted">${item.paid ? "Sudah dibayar & mengurangi saldo" : "Belum dibayar bulan ini"}</small></div>
-      </div>
-      <div class="primer-actions">
-        ${!item.paid ? `<button type="button" class="btn btn-success btn-sm" data-pay="${item.id}">Bayar (Potong Saldo)</button>` : ""}
-        <button type="button" class="btn btn-outline btn-sm" data-edit="${item.id}">Edit Nominal</button>
-        <button type="button" class="btn btn-danger btn-sm" data-del="${item.id}">Hapus</button>
-      </div>
-    `;
-
-    const payBtn = row.querySelector("[data-pay]");
-    if (payBtn) {
-      payBtn.addEventListener("click", async () => {
-        const primerCat = allCategories.find((c) => c.name.toLowerCase().includes("primer")) || allCategories[0];
-        await addDoc(collection(db, "users", currentUser.uid, "transactions"), {
-          flow: "expense",
-          categoryId: primerCat ? primerCat.id : "primer",
-          categoryName: primerCat ? primerCat.name : "Kebutuhan Primer",
-          subCategory: item.name,
-          amount: Number(item.amount),
-          date: `${selectedMonth}-01`,
-          monthKey: selectedMonth,
-          note: `Kebutuhan Primer: ${item.name}`,
-          createdAt: serverTimestamp()
-        });
-
-        const updated = monthPrimerItems.map((p) => (p.id === item.id ? { ...p, paid: true } : p));
-        await setDoc(doc(db, "users", currentUser.uid, "primerPlans", selectedMonth), { items: updated });
-      });
-    }
-
-    row.querySelector("[data-edit]").addEventListener("click", async () => {
-      const next = prompt(`Ubah nominal untuk ${item.name}:`, item.amount);
-      if (next === null) return;
-      const val = Number(next);
-      if (Number.isNaN(val) || val <= 0) return;
-      const updated = monthPrimerItems.map((p) => (p.id === item.id ? { ...p, amount: val } : p));
-      await setDoc(doc(db, "users", currentUser.uid, "primerPlans", selectedMonth), { items: updated });
-    });
-
-    row.querySelector("[data-del]").addEventListener("click", async () => {
-      const updated = monthPrimerItems.filter((p) => p.id !== item.id);
-      await setDoc(doc(db, "users", currentUser.uid, "primerPlans", selectedMonth), { items: updated });
-    });
-
-    container.appendChild(row);
   });
 }
 
