@@ -485,3 +485,21 @@ input:focus, select:focus {
 @media (max-width: 600px) {
   .form-row { grid-template-columns: 1fr; }
 }
+
+/* ========================================================================= TAMBAHAN GAYA: EDIT KATEGORI & FILTER JEJAK TRANSAKSI ========================================================================= */ .wrap-header { flex-wrap: wrap; }
+
+select:disabled { background: #f8fafc; color: var(--muted); cursor: not-allowed; }
+/* Panel Edit Kategori, Sub-Kategori & Target */ .edit-cat-box { background: #f8fafc; border: 1.5px solid #99f6e4; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+.edit-cat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; color: var(--primary-dark); }
+.edit-cat-grid { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 0.65rem; }
+.edit-cat-actions { display: flex; justify-content: flex-end; }
+
+/* Kartu Kategori dengan Daftar Sub-Kategori */ .cat-chip-detailed { flex: 1 1 320px; justify-content: space-between; padding: 0.7rem 0.9rem; }
+.cat-chip-info { display: flex; flex-direction: column; gap: 0.2rem; }
+.cat-chip-actions { display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0; }
+
+/* Bar Filter Kategori & Sub-Kategori di Jejak Transaksi */ .tx-filter-bar { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.65rem; align-items: end; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 0.85rem; margin-bottom: 1rem; }
+
+.tx-filter-reset { display: flex; }
+
+@media (max-width: 720px) { .edit-cat-grid, .tx-filter-bar { grid-template-columns: 1fr; } }

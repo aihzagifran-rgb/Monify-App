@@ -98,7 +98,7 @@
           <!-- Form Pemasukan / Saldo Awal -->
           <article class="card">
             <div class="card-header">
-              <h3>1. Input Saldo Pemasukan</h3>
+              <h3>Input Saldo Pemasukan</h3>
             </div>
             <form id="incomeForm" class="stack-form">
               <div class="form-group">
@@ -130,7 +130,7 @@
           <!-- Form Pengeluaran Kategori / Sub-Kategori -->
           <article class="card">
             <div class="card-header">
-              <h3>2. Input Pengeluaran Harian / Lainnya</h3>
+              <h3>Input Pengeluaran Harian / Lainnya</h3>
             </div>
             <form id="expenseForm" class="stack-form">
               <div class="form-row">
@@ -166,7 +166,7 @@
         <article class="card">
           <div class="card-header space-between">
             <div>
-              <h3>3. Visual Pengeluaran & Target per Kategori</h3>
+              <h3>Visual Pengeluaran & Target per Kategori</h3>
               <p class="muted">Indikator otomatis berubah <strong class="text-danger">MERAH</strong> saat pengeluaran mencapai &ge; 80% target.</p>
             </div>
           </div>
@@ -176,8 +176,8 @@
         <!-- Pengaturan Kategori, Sub-Kategori & Target Pengeluaran -->
         <article class="card">
           <div class="card-header">
-            <h3>4. Kelola Kategori, Sub-Kategori & Target Bulanan</h3>
-            <p class="muted">Tambahkan kategori manual (misal: Belanja bulanan, Hiburan) beserta sub-kategori dan batas targetnya.</p>
+            <h3>Kelola Kategori, Sub-Kategori & Target Bulanan</h3>
+            <p class="muted">Tambahkan kategori baru atau klik tombol <strong>Edit</strong> pada kategori yang ada untuk mengubah/menambah sub-kategori dan target pengeluaran.</p>
           </div>
           <form id="categoryForm" class="inline-grid-form">
             <input type="text" id="newCatName" placeholder="Nama Kategori (mis. Belanja Bulanan)" required />
@@ -185,16 +185,68 @@
             <input type="number" id="newCatTarget" min="0" step="1000" placeholder="Target Maksimal (Rp)" required />
             <button type="submit" class="btn btn-primary">Simpan Kategori</button>
           </form>
+
+          <!-- Panel Edit Kategori, Sub-Kategori & Target (Muncul saat tombol Edit diklik) -->
+          <div id="editCategoryPanel" class="edit-cat-box hidden">
+            <div class="edit-cat-header">
+              <strong>Edit Kategori, Sub-Kategori & Target</strong>
+              <button type="button" id="cancelEditCatBtn" class="btn btn-outline btn-sm">Batal</button>
+            </div>
+            <form id="editCategoryForm" class="stack-form">
+              <input type="hidden" id="editCatId" />
+              <div class="edit-cat-grid">
+                <div class="form-group">
+                  <label for="editCatName">Nama Kategori</label>
+                  <input type="text" id="editCatName" required />
+                </div>
+                <div class="form-group">
+                  <label for="editCatSubs">Daftar Sub-Kategori (pisahkan dengan koma)</label>
+                  <input type="text" id="editCatSubs" placeholder="Contoh: Listrik, Air, Internet" required />
+                </div>
+                <div class="form-group">
+                  <label for="editCatTarget">Target Maksimal Bulanan (Rp)</label>
+                  <input type="number" id="editCatTarget" min="0" step="1000" required />
+                </div>
+              </div>
+              <div class="edit-cat-actions">
+                <button type="submit" class="btn btn-success btn-sm">Simpan Perubahan</button>
+              </div>
+            </form>
+          </div>
+
           <div id="manageCategoryList" class="chip-list"></div>
         </article>
 
 
         <!-- Riwayat Transaksi Bulan Terpilih -->
         <article class="card">
-          <div class="card-header space-between">
-            <h3>6. Jejak Transaksi Bulan Terpilih</h3>
+          <div class="card-header space-between wrap-header">
+            <div>
+              <h3>6. Jejak Transaksi Bulan Terpilih</h3>
+              <small id="txFilterSummary" class="muted">Menampilkan semua transaksi bulan ini</small>
+            </div>
             <span id="txCountBadge" class="badge">0 transaksi</span>
           </div>
+
+          <!-- Filter Kategori & Sub-Kategori untuk Jejak Transaksi -->
+          <div class="tx-filter-bar">
+            <div class="form-group">
+              <label for="txCategoryFilter">Filter Kategori</label>
+              <select id="txCategoryFilter">
+                <option value="ALL">Semua Kategori</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="txSubCategoryFilter">Filter Sub-Kategori</label>
+              <select id="txSubCategoryFilter" disabled>
+                <option value="ALL">Semua Sub-Kategori</option>
+              </select>
+            </div>
+            <div class="tx-filter-reset">
+              <button type="button" id="resetTxFilterBtn" class="btn btn-outline btn-sm">Reset Filter</button>
+            </div>
+          </div>
+
           <div class="table-responsive">
             <table class="tx-table">
               <thead>

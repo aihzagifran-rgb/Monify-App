@@ -256,12 +256,13 @@ function subscribeUserData(uid) {
   unsubCat = onSnapshot(catQuery, (snap) => {
     allCategories = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     populateCategorySelects();
+    populateTxFilterSelects();
     renderAll();
   });
 }
 
 // =========================================================================
-// 7. INPUT PEMASUKAN, PENGELUARAN, & KATEGORI
+// 7. INPUT PEMASUKAN, PENGELUARAN, & KELOLA/EDIT KATEGORI
 // =========================================================================
 // Input Saldo Pemasukan
 document.getElementById("incomeForm").addEventListener("submit", async (e) => {
@@ -385,6 +386,128 @@ document.getElementById("categoryForm").addEventListener("submit", async (e) => 
   e.target.reset();
 });
 
+// Panel Edit Kategori, Sub-Kategori & Target Bulanan
+const editCategoryPanel = document.getElementById("editCategoryPanel");
+const editCategoryForm = document.getElementById("editCategoryForm");
+const editCatIdInput = document.getElementById("editCatId");
+const editCatNameInput = document.getElementById("editCatName");
+const editCatSubsInput = document.getElementById("editCatSubs");
+const editCatTargetInput = document.getElementById("editCatTarget");
+
+function openEditCategoryPanel(cat) {
+  editCatIdInput.value = cat.id;
+  editCatNameInput.value = cat.name || "";
+  editCatSubsInput.value = Array.isArray(cat.subs) ? cat.subs.join(", ") : "";
+  editCatTargetInput.value = Number(cat.monthlyTarget) || 0;
+  editCategoryPanel.classList.remove("hidden");
+  editCategoryPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function closeEditCategoryPanel() {
+  editCategoryPanel.classList.add("hidden");
+  editCategoryForm.reset();
+  editCatIdInput.value = "";
+}
+
+document.getElementById("cancelEditCatBtn").addEventListener("click", closeEditCategoryPanel);
+
+editCategoryForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const catId = editCatIdInput.value;
+  const name = editCatNameInput.value.trim();
+  const subs = editCatSubsInput.value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const monthlyTarget = Number(editCatTargetInput.value) || 0;
+
+  if (!catId || !name || subs.length === 0 || monthlyTarget < 0) return;
+
+  await updateDoc(doc(db, "users", currentUser.uid, "categories", catId), {
+    name,
+    subs,
+    monthlyTarget,
+    updatedAt: serverTimestamp()
+  });
+
+  closeEditCategoryPanel();
+});
+
+// =========================================================================
+// FILTER KATEGORI & SUB-KATEGORI PADA JEJAK TRANSAKSI
+// =========================================================================
+const txCategoryFilter = document.getElementById("txCategoryFilter");
+const txSubCategoryFilter = document.getElementById("txSubCategoryFilter");
+
+function populateTxFilterSelects() {
+  const prevCat = txCategoryFilter.value || "ALL";
+  const prevSub = txSubCategoryFilter.value || "ALL";
+
+  txCategoryFilter.innerHTML = `<option value="ALL">Semua Kategori</option>`;
+
+  allCategories.forEach((cat) => {
+    const opt = document.createElement("option");
+    opt.value = cat.id;
+    opt.textContent = cat.name;
+    txCategoryFilter.appendChild(opt);
+  });
+
+  const optIncome = document.createElement("option");
+  optIncome.value = "INCOME_ONLY";
+  optIncome.textContent = "Semua Pemasukan";
+  txCategoryFilter.appendChild(optIncome);
+
+  const validValues = ["ALL", "INCOME_ONLY", ...allCategories.map((c) => c.id)];
+  txCategoryFilter.value = validValues.includes(prevCat) ? prevCat : "ALL";
+
+  updateTxSubCategoryFilterOptions(prevSub);
+}
+
+function updateTxSubCategoryFilterOptions(preferredSub = "ALL") {
+  const selectedVal = txCategoryFilter.value;
+  txSubCategoryFilter.innerHTML = `<option value="ALL">Semua Sub-Kategori</option>`;
+
+  if (selectedVal === "ALL" || selectedVal === "INCOME_ONLY") {
+    txSubCategoryFilter.disabled = true;
+    txSubCategoryFilter.value = "ALL";
+    return;
+  }
+
+  const catObj = allCategories.find((c) => c.id === selectedVal);
+  if (!catObj || !Array.isArray(catObj.subs) || catObj.subs.length === 0) {
+    txSubCategoryFilter.disabled = true;
+    txSubCategoryFilter.value = "ALL";
+    return;
+  }
+
+  txSubCategoryFilter.disabled = false;
+  catObj.subs.forEach((sub) => {
+    const opt = document.createElement("option");
+    opt.value = sub;
+    opt.textContent = sub;
+    txSubCategoryFilter.appendChild(opt);
+  });
+
+  txSubCategoryFilter.value = catObj.subs.includes(preferredSub) ? preferredSub : "ALL";
+}
+
+txCategoryFilter.addEventListener("change", () => {
+  updateTxSubCategoryFilterOptions("ALL");
+  renderTransactionTable();
+});
+
+txSubCategoryFilter.addEventListener("change", () => {
+  renderTransactionTable();
+});
+
+document.getElementById("resetTxFilterBtn").addEventListener("click", () => {
+  txCategoryFilter.value = "ALL";
+  updateTxSubCategoryFilterOptions("ALL");
+  renderTransactionTable();
+});
+
 // =========================================================================
 // 8. RENDER VISUAL SALDO, KATEGORI WARNING MERAH, & TABEL
 // =========================================================================
@@ -465,25 +588,26 @@ function renderManageCategories() {
 
   allCategories.forEach((cat) => {
     const chip = document.createElement("div");
-    chip.className = "cat-chip";
+    chip.className = "cat-chip cat-chip-detailed";
+    const subsText = Array.isArray(cat.subs) && cat.subs.length ? cat.subs.join(", ") : "-";
     chip.innerHTML = `
-      <span><strong>${cat.name}</strong> (Target: ${formatRupiah(cat.monthlyTarget)})</span>
-      <button type="button" class="btn btn-outline btn-sm" data-edit-target="${cat.id}">Ubah Target</button>
-      <button type="button" class="btn btn-danger btn-sm" data-del-cat="${cat.id}">Hapus</button>
+      <div class="cat-chip-info">
+        <div><strong>${cat.name}</strong> <span class="muted">(Target: ${formatRupiah(cat.monthlyTarget)})</span></div>
+        <small class="muted">Sub-kategori: ${subsText}</small>
+      </div>
+      <div class="cat-chip-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-edit-cat="${cat.id}">Edit</button>
+        <button type="button" class="btn btn-danger btn-sm" data-del-cat="${cat.id}">Hapus</button>
+      </div>
     `;
 
-    chip.querySelector("[data-edit-target]").addEventListener("click", async () => {
-      const nextVal = prompt(`Masukkan target baru (Rp) untuk ${cat.name}:`, cat.monthlyTarget || 0);
-      if (nextVal === null) return;
-      const parsed = Number(nextVal);
-      if (Number.isNaN(parsed) || parsed < 0) return;
-      await updateDoc(doc(db, "users", currentUser.uid, "categories", cat.id), {
-        monthlyTarget: parsed
-      });
+    chip.querySelector("[data-edit-cat]").addEventListener("click", () => {
+      openEditCategoryPanel(cat);
     });
 
     chip.querySelector("[data-del-cat]").addEventListener("click", async () => {
       if (!confirm(`Hapus kategori "${cat.name}"?`)) return;
+      if (editCatIdInput.value === cat.id) closeEditCategoryPanel();
       await deleteDoc(doc(db, "users", currentUser.uid, "categories", cat.id));
     });
 
@@ -495,11 +619,48 @@ function renderTransactionTable() {
   const tbody = document.getElementById("transactionTableBody");
   tbody.innerHTML = "";
 
-  const filtered = allTransactions.filter((tx) => tx.monthKey === selectedMonth);
+  const catFilterVal = txCategoryFilter.value;
+  const subFilterVal = txSubCategoryFilter.value;
+  const selectedCatObj = allCategories.find((c) => c.id === catFilterVal);
+
+  const filtered = allTransactions.filter((tx) => {
+    if (tx.monthKey !== selectedMonth) return false;
+
+    if (catFilterVal === "INCOME_ONLY") {
+      return tx.flow === "income";
+    }
+
+    if (catFilterVal !== "ALL") {
+      if (tx.flow !== "expense") return false;
+      const matchCat =
+        tx.categoryId === catFilterVal ||
+        (selectedCatObj && tx.categoryName === selectedCatObj.name);
+      if (!matchCat) return false;
+
+      if (subFilterVal !== "ALL" && tx.subCategory !== subFilterVal) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
   document.getElementById("txCountBadge").textContent = `${filtered.length} transaksi`;
 
+  const totalFilteredNominal = filtered.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+  const filterSummaryEl = document.getElementById("txFilterSummary");
+  if (catFilterVal === "ALL") {
+    filterSummaryEl.textContent = `Menampilkan semua transaksi bulan ${selectedMonth}`;
+  } else if (catFilterVal === "INCOME_ONLY") {
+    filterSummaryEl.textContent = `Filter: Semua Pemasukan • Total: ${formatRupiah(totalFilteredNominal)}`;
+  } else {
+    const catLabel = selectedCatObj ? selectedCatObj.name : "Kategori";
+    const subLabel = subFilterVal !== "ALL" ? ` / ${subFilterVal}` : "";
+    filterSummaryEl.textContent = `Filter: ${catLabel}${subLabel} • Total: ${formatRupiah(totalFilteredNominal)}`;
+  }
+
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center muted">Belum ada transaksi tercatat pada bulan ${selectedMonth}.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center muted">Tidak ada transaksi yang cocok dengan filter pada bulan ${selectedMonth}.</td></tr>`;
     return;
   }
 
