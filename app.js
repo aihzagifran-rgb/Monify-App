@@ -341,7 +341,7 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   const date = document.getElementById("expenseDate").value;
   const note = document.getElementById("expenseNote").value.trim() || subCategory;
 
-  if (!catObj || amount <= 0 || !date) return;
+  if (!catObj || !Number.isFinite(amount) || amount <= 0 || !date) return;
 
   await addDoc(collection(db, "users", currentUser.uid, "transactions"), {
     flow: "expense",
@@ -516,6 +516,7 @@ function renderAll() {
   renderCategoryVisuals();
   renderManageCategories();
   renderTransactionTable();
+  renderExpenseCharts();
 }
 
 function renderBalancesAndSummary() {
@@ -714,3 +715,134 @@ document.getElementById("useCurrentBalanceBtn").addEventListener("click", () => 
   simBalanceInput.value = Math.max(0, totalIncome - totalExpense);
   updateSimulation();
 });
+
+// =========================================================================
+// 10. GRAFIK BATANG PENGELUARAN BULANAN (PER TANGGAL & KATEGORI/SUB-KATEGORI)
+// =========================================================================
+let categoryChartMode = "category"; // "category" | "subcategory"
+
+const btnChartByCat = document.getElementById("btnChartByCat");
+const btnChartBySub = document.getElementById("btnChartBySub");
+const catChartSubtitle = document.getElementById("catChartSubtitle");
+
+if (btnChartByCat && btnChartBySub) {
+  btnChartByCat.addEventListener("click", () => {
+    categoryChartMode = "category";
+    btnChartByCat.classList.remove("btn-outline");
+    btnChartByCat.classList.add("btn-primary", "active");
+    btnChartBySub.classList.remove("btn-primary", "active");
+    btnChartBySub.classList.add("btn-outline");
+    if (catChartSubtitle) {
+      catChartSubtitle.textContent = "Menampilkan total nominal pengeluaran per kategori pada bulan terpilih.";
+    }
+    renderCategoryExpenseChart();
+  });
+
+  btnChartBySub.addEventListener("click", () => {
+    categoryChartMode = "subcategory";
+    btnChartBySub.classList.remove("btn-outline");
+    btnChartBySub.classList.add("btn-primary", "active");
+    btnChartByCat.classList.remove("btn-primary", "active");
+    btnChartByCat.classList.add("btn-outline");
+    if (catChartSubtitle) {
+      catChartSubtitle.textContent = "Menampilkan total nominal pengeluaran per sub-kategori pada bulan terpilih.";
+    }
+    renderCategoryExpenseChart();
+  });
+}
+
+function renderExpenseCharts() {
+  renderDailyExpenseChart();
+  renderCategoryExpenseChart();
+}
+
+function renderBarChartRows(containerId, items, emptyText, barColorClass = "") {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = "";
+
+  if (!items.length) {
+    container.innerHTML = `<p class="muted">${emptyText}</p>`;
+    return;
+  }
+
+  const maxVal = Math.max(...items.map((item) => item.total), 1);
+
+  items.forEach((item) => {
+    const pct = Math.max(2, (item.total / maxVal) * 100);
+    const row = document.createElement("div");
+    row.className = "bar-row";
+    row.innerHTML = `
+      <div class="bar-meta">
+        <span class="bar-label" title="${item.label}">${item.label}</span>
+        <strong class="bar-value">${formatRupiah(item.total)}</strong>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill ${barColorClass}" style="width: ${Math.min(pct, 100)}%"></div>
+      </div>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function renderDailyExpenseChart() {
+  const monthExpenses = allTransactions.filter(
+    (tx) => tx.flow === "expense" && tx.monthKey === selectedMonth
+  );
+
+  const byDateMap = new Map();
+  monthExpenses.forEach((tx) => {
+    const tgl = tx.date || `${selectedMonth}-01`;
+    const prev = byDateMap.get(tgl) || 0;
+    byDateMap.set(tgl, prev + (Number(tx.amount) || 0));
+  });
+
+  // Urutkan tanggal dari awal ke akhir bulan agar puncak pengeluaran mudah dibaca
+  const sortedDates = Array.from(byDateMap.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([dateStr, total]) => ({
+      label: dateStr,
+      total
+    }));
+
+  renderBarChartRows(
+    "dailyExpenseChart",
+    sortedDates,
+    `Belum ada pengeluaran tercatat pada bulan ${selectedMonth}.`,
+    "bar-fill-daily"
+  );
+}
+
+function renderCategoryExpenseChart() {
+  const monthExpenses = allTransactions.filter(
+    (tx) => tx.flow === "expense" && tx.monthKey === selectedMonth
+  );
+
+  const groupedMap = new Map();
+
+  monthExpenses.forEach((tx) => {
+    const catName = tx.categoryName || "Tanpa Kategori";
+    const subName = tx.subCategory && tx.subCategory !== "-" ? tx.subCategory : "Umum";
+    const key = categoryChartMode === "subcategory"
+      ? `${catName} / ${subName}`
+      : catName;
+
+    const prev = groupedMap.get(key) || 0;
+    groupedMap.set(key, prev + (Number(tx.amount) || 0));
+  });
+
+  // Urutkan dari nominal terbesar agar kategori/sub-kategori paling boros langsung terlihat
+  const sortedItems = Array.from(groupedMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([label, total]) => ({
+      label,
+      total
+    }));
+
+  renderBarChartRows(
+    "categoryExpenseChart",
+    sortedItems,
+    `Belum ada pengeluaran tercatat pada bulan ${selectedMonth}.`,
+    "bar-fill-cat"
+  );
+}

@@ -93,6 +93,29 @@
           </article>
         </div>
 
+        <!-- Visual Grafik Batang Pengeluaran Bulanan -->
+        <article class="card">
+          <div class="card-header">
+            <h3>Grafik Pengeluaran per Tanggal</h3>
+            <p class="muted">Menampilkan total nominal pengeluaran harian pada bulan terpilih untuk memantau puncak pengeluaran.</p>
+          </div>
+          <div id="dailyExpenseChart" class="bar-chart-list"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header space-between">
+            <div>
+              <h3>Grafik Pengeluaran per Kategori / Sub-Kategori</h3>
+              <p class="muted" id="catChartSubtitle">Menampilkan total nominal pengeluaran per kategori pada bulan terpilih.</p>
+            </div>
+            <div class="chart-toggle-group" role="group" aria-label="Mode Grafik Kategori">
+              <button type="button" id="btnChartByCat" class="btn btn-primary btn-sm active">Per Kategori</button>
+              <button type="button" id="btnChartBySub" class="btn btn-outline btn-sm">Per Sub-Kategori</button>
+            </div>
+          </div>
+          <div id="categoryExpenseChart" class="bar-chart-list"></div>
+        </article>
+
         <!-- Baris 1: Input Pemasukan / Saldo Awal & Input Pengeluaran -->
         <div class="two-col-grid">
           <!-- Form Pemasukan / Saldo Awal -->
@@ -146,7 +169,7 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="expenseAmount">Nominal (Rp)</label>
-                  <input type="number" id="expenseAmount" min="1" step="100" placeholder="75000" required />
+                  <input type="number" id="expenseAmount" min="1" step="1000" placeholder="Masukkan Nominal" required />
                 </div>
                 <div class="form-group">
                   <label for="expenseDate">Tanggal</label>
