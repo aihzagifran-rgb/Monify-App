@@ -1,9 +1,9 @@
 :root {
-  --bg: #f1f5f9;
+  --bg: #f6f7f5;
   --surface: #ffffff;
   --text: #0f172a;
   --muted: #64748b;
-  --border: #e2e8f0;
+  --border: rgba(15, 23, 42, 0.09);
   --primary: #0f766e;
   --primary-dark: #115e59;
   --success: #15803d;
@@ -96,7 +96,7 @@ body {
 .tab-btn.active {
   background: var(--surface);
   color: var(--primary);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 /* TOPBAR & NAV */
@@ -486,23 +486,70 @@ input:focus, select:focus {
   .form-row { grid-template-columns: 1fr; }
 }
 
-/* ========================================================================= TAMBAHAN GAYA: EDIT KATEGORI & FILTER JEJAK TRANSAKSI ========================================================================= */ .wrap-header { flex-wrap: wrap; }
+/* =========================================================================
+   TAMBAHAN GAYA: EDIT KATEGORI & FILTER JEJAK TRANSAKSI
+   ========================================================================= */
+.wrap-header { flex-wrap: wrap; }
 
 select:disabled { background: #f8fafc; color: var(--muted); cursor: not-allowed; }
-/* Panel Edit Kategori, Sub-Kategori & Target */ .edit-cat-box { background: #f8fafc; border: 1.5px solid #99f6e4; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
-.edit-cat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; color: var(--primary-dark); }
+
+/* Panel Edit Kategori, Sub-Kategori & Target */
+.edit-cat-box {
+  background: #f8fafc;
+  border: 1.5px solid #99f6e4;
+  border-radius: 10px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+.edit-cat-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  color: var(--primary-dark);
+}
 .edit-cat-grid { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 0.65rem; }
 .edit-cat-actions { display: flex; justify-content: flex-end; }
 
-/* Kartu Kategori dengan Daftar Sub-Kategori */ .cat-chip-detailed { flex: 1 1 320px; justify-content: space-between; padding: 0.7rem 0.9rem; }
+/* Kartu Kategori dengan Daftar Sub-Kategori */
+.cat-chip-detailed { flex: 1 1 320px; justify-content: space-between; padding: 0.7rem 0.9rem; }
 .cat-chip-info { display: flex; flex-direction: column; gap: 0.2rem; }
 .cat-chip-actions { display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0; }
 
-/* Bar Filter Kategori & Sub-Kategori di Jejak Transaksi */ .tx-filter-bar { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.65rem; align-items: end; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 0.85rem; margin-bottom: 1rem; }
+/* Bar Filter Kategori & Sub-Kategori di Jejak Transaksi */
+.tx-filter-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.65rem;
+  align-items: end;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.85rem;
+  margin-bottom: 1rem;
+}
 
 .tx-filter-reset { display: flex; }
 
-@media (max-width: 720px) { .edit-cat-grid, .tx-filter-bar { grid-template-columns: 1fr; } }
+@media (max-width: 720px) {
+  .edit-cat-grid, .tx-filter-bar { grid-template-columns: 1fr; }
+}
+
+/* =========================================================================
+   BATCH 1: TABULAR NUMERALS & GRAFIK BATANG (SVG VERTIKAL + KATEGORI)
+   ========================================================================= */
+#currentBalanceDisplay,
+#monthIncomeDisplay,
+#monthExpenseDisplay,
+#monthNetDisplay,
+.bar-value,
+.bar-share,
+.svg-chart-meta,
+.svg-tooltip,
+.tx-table th,
+.tx-table td {
+  font-variant-numeric: tabular-nums;
+}
 
 .chart-toggle-group {
   display: flex;
@@ -510,24 +557,110 @@ select:disabled { background: #f8fafc; color: var(--muted); cursor: not-allowed;
   flex-wrap: wrap;
 }
 
+.svg-chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.svg-chart-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.svg-tooltip {
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+  color: var(--text);
+}
+
+.svg-scroll-box {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 0.5rem;
+}
+
+.daily-bar-svg {
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+  display: block;
+}
+
+.svg-grid-line {
+  stroke: rgba(15, 23, 42, 0.08);
+  stroke-width: 1;
+}
+
+.svg-avg-line {
+  stroke: #d97706;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.svg-avg-label {
+  font-size: 10px;
+  font-weight: 600;
+  fill: #b45309;
+}
+
+.svg-axis-text {
+  font-size: 10px;
+  fill: #64748b;
+}
+
+.svg-empty-dot {
+  fill: #cbd5e1;
+}
+
+.svg-bar {
+  fill: #0f766e;
+  cursor: pointer;
+  transition: opacity 0.15s ease, fill 0.15s ease;
+}
+
+.svg-bar-high {
+  fill: #0d9488;
+}
+
+.svg-bar-peak {
+  fill: #b91c1c;
+}
+
+.svg-bar:hover,
+.svg-bar.is-selected {
+  opacity: 0.85;
+  stroke: #0f172a;
+  stroke-width: 1.2;
+}
+
 .bar-chart-list {
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
+  gap: 0.75rem;
 }
 
 .bar-row {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.28rem;
 }
 
 .bar-meta {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
   align-items: center;
-  gap: 0.75rem;
-  font-size: 0.88rem;
+  gap: 0.6rem;
+  font-size: 0.86rem;
 }
 
 .bar-label {
@@ -538,15 +671,20 @@ select:disabled { background: #f8fafc; color: var(--muted); cursor: not-allowed;
   white-space: nowrap;
 }
 
+.bar-share {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 .bar-value {
+  font-size: 0.85rem;
   color: var(--text);
-  font-size: 0.86rem;
   white-space: nowrap;
 }
 
 .bar-track {
   width: 100%;
-  height: 12px;
+  height: 10px;
   background: #e2e8f0;
   border-radius: 999px;
   overflow: hidden;
@@ -556,13 +694,9 @@ select:disabled { background: #f8fafc; color: var(--muted); cursor: not-allowed;
   height: 100%;
   border-radius: 999px;
   background: var(--primary);
-  transition: width 0.3s ease;
-}
-
-.bar-fill-daily {
-  background: linear-gradient(90deg, #0f766e, #14b8a6);
+  transition: width 0.25s ease;
 }
 
 .bar-fill-cat {
-  background: linear-gradient(90deg, #d97706, #f59e0b);
+  background: linear-gradient(90deg, #0f766e, #d97706);
 }

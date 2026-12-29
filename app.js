@@ -717,13 +717,44 @@ document.getElementById("useCurrentBalanceBtn").addEventListener("click", () => 
 });
 
 // =========================================================================
-// 10. GRAFIK BATANG PENGELUARAN BULANAN (PER TANGGAL & KATEGORI/SUB-KATEGORI)
+// 10. GRAFIK BATANG PENGELUARAN BULANAN (SVG VERTIKAL + KATEGORI/SUB-KAT)
 // =========================================================================
 let categoryChartMode = "category"; // "category" | "subcategory"
+let dailyChartScaleMode = "compressed"; // "compressed" | "linear"
 
 const btnChartByCat = document.getElementById("btnChartByCat");
 const btnChartBySub = document.getElementById("btnChartBySub");
 const catChartSubtitle = document.getElementById("catChartSubtitle");
+
+const btnScaleCompressed = document.getElementById("btnScaleCompressed");
+const btnScaleLinear = document.getElementById("btnScaleLinear");
+
+function syncScaleButtons() {
+  if (!btnScaleCompressed || !btnScaleLinear) return;
+  const isCompressed = dailyChartScaleMode === "compressed";
+
+  btnScaleCompressed.classList.toggle("btn-primary", isCompressed);
+  btnScaleCompressed.classList.toggle("active", isCompressed);
+  btnScaleCompressed.classList.toggle("btn-outline", !isCompressed);
+
+  btnScaleLinear.classList.toggle("btn-primary", !isCompressed);
+  btnScaleLinear.classList.toggle("active", !isCompressed);
+  btnScaleLinear.classList.toggle("btn-outline", isCompressed);
+}
+
+if (btnScaleCompressed && btnScaleLinear) {
+  btnScaleCompressed.addEventListener("click", () => {
+    dailyChartScaleMode = "compressed";
+    syncScaleButtons();
+    renderDailyExpenseChart();
+  });
+
+  btnScaleLinear.addEventListener("click", () => {
+    dailyChartScaleMode = "linear";
+    syncScaleButtons();
+    renderDailyExpenseChart();
+  });
+}
 
 if (btnChartByCat && btnChartBySub) {
   btnChartByCat.addEventListener("click", () => {
@@ -752,8 +783,177 @@ if (btnChartByCat && btnChartBySub) {
 }
 
 function renderExpenseCharts() {
+  syncScaleButtons();
   renderDailyExpenseChart();
   renderCategoryExpenseChart();
+}
+
+function formatCompactRupiah(num) {
+  const val = Number(num) || 0;
+  if (val === 0) return "0";
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1).replace(".", ",")} jt`;
+  if (val >= 1_000) return `${Math.round(val / 1_000)} rb`;
+  return String(Math.round(val));
+}
+
+function getDaysInMonthKey(monthKey) {
+  const parts = (monthKey || "").split("-");
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  if (!year || !month) return 30;
+  return new Date(year, month, 0).getDate();
+}
+
+function normalizeBarHeight(value, maxValue, mode) {
+  if (value <= 0 || maxValue <= 0) return 0;
+  if (mode === "linear") {
+    return value / maxValue;
+  }
+  // Kompresi puncak (akar pangkat 0.55) agar hari kecil tetap terlihat tanpa menghilangkan dominasi puncak
+  return Math.pow(value / maxValue, 0.55);
+}
+
+function renderDailyExpenseChart() {
+  const container = document.getElementById("dailyExpenseChart");
+  if (!container) return;
+
+  const monthExpenses = allTransactions.filter(
+    (tx) => tx.flow === "expense" && tx.monthKey === selectedMonth
+  );
+
+  const daysInMonth = getDaysInMonthKey(selectedMonth);
+  const dailyTotals = Array.from({ length: daysInMonth }, (_, idx) => ({
+    day: idx + 1,
+    date: `${selectedMonth}-${String(idx + 1).padStart(2, "0")}`,
+    total: 0,
+    count: 0
+  }));
+
+  monthExpenses.forEach((tx) => {
+    const dayNum = Number((tx.date || "").slice(8, 10));
+    if (dayNum >= 1 && dayNum <= daysInMonth) {
+      dailyTotals[dayNum - 1].total += Number(tx.amount) || 0;
+      dailyTotals[dayNum - 1].count += 1;
+    }
+  });
+
+  const totalMonthExpense = dailyTotals.reduce((s, d) => s + d.total, 0);
+  const activeDays = dailyTotals.filter((d) => d.total > 0);
+
+  if (!activeDays.length) {
+    container.innerHTML = `<p class="muted">Belum ada pengeluaran tercatat pada bulan ${selectedMonth}.</p>`;
+    return;
+  }
+
+  const maxVal = Math.max(...dailyTotals.map((d) => d.total), 1);
+  const avgActiveVal = totalMonthExpense / activeDays.length;
+
+  // Dimensi SVG responsif dengan ruang sumbu
+  const width = 760;
+  const height = 240;
+  const padLeft = 56;
+  const padRight = 14;
+  const padTop = 18;
+  const padBottom = 34;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const slotW = plotW / daysInMonth;
+  const barW = Math.max(5, Math.min(18, slotW * 0.68));
+
+  const avgRatio = normalizeBarHeight(avgActiveVal, maxVal, dailyChartScaleMode);
+  const avgY = padTop + plotH * (1 - Math.min(avgRatio, 1));
+
+  const gridRatios = [0, 0.5, 1];
+  const gridLinesSvg = gridRatios
+    .map((r) => {
+      const y = padTop + plotH * (1 - r);
+      const labelVal = r === 0 ? 0 : maxVal * r;
+      return `
+        <line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${width - padRight}" y2="${y.toFixed(1)}" class="svg-grid-line" />
+        <text x="${padLeft - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="svg-axis-text">${formatCompactRupiah(labelVal)}</text>
+      `;
+    })
+    .join("");
+
+  const barsSvg = dailyTotals
+    .map((d, i) => {
+      const xCenter = padLeft + i * slotW + slotW / 2;
+      const x = xCenter - barW / 2;
+      const showTickLabel = d.day === 1 || d.day % 5 === 0 || d.day === daysInMonth;
+      const xLabel = showTickLabel
+        ? `<text x="${xCenter.toFixed(1)}" y="${height - 10}" text-anchor="middle" class="svg-axis-text">${d.day}</text>`
+        : "";
+
+      if (d.total <= 0) {
+        return `
+          ${xLabel}
+          <circle cx="${xCenter.toFixed(1)}" cy="${(padTop + plotH - 2).toFixed(1)}" r="1.4" class="svg-empty-dot" />
+        `;
+      }
+
+      const ratio = normalizeBarHeight(d.total, maxVal, dailyChartScaleMode);
+      const barH = Math.max(4, ratio * plotH);
+      const y = padTop + plotH - barH;
+      const isPeak = d.total === maxVal;
+      const isAboveAvg = d.total > avgActiveVal;
+      const barClass = isPeak ? "svg-bar svg-bar-peak" : isAboveAvg ? "svg-bar svg-bar-high" : "svg-bar";
+
+      return `
+        ${xLabel}
+        <rect
+          x="${x.toFixed(1)}"
+          y="${y.toFixed(1)}"
+          width="${barW.toFixed(1)}"
+          height="${barH.toFixed(1)}"
+          rx="3"
+          class="${barClass}"
+          data-date="${d.date}"
+          data-total="${d.total}"
+          data-count="${d.count}"
+        />
+      `;
+    })
+    .join("");
+
+  container.innerHTML = `
+    <div class="svg-chart-meta">
+      <span>Puncak: <strong>${formatRupiah(maxVal)}</strong></span>
+      <span>Rata-rata hari aktif: <strong>${formatRupiah(avgActiveVal)}</strong></span>
+      <span>Total bulan: <strong>${formatRupiah(totalMonthExpense)}</strong></span>
+    </div>
+    <div id="dailyChartTooltip" class="svg-tooltip" role="status">
+      Klik atau sentuh salah satu batang tanggal untuk melihat rincian.
+    </div>
+    <div class="svg-scroll-box">
+      <svg viewBox="0 0 ${width} ${height}" class="daily-bar-svg" aria-label="Grafik pengeluaran harian">
+        ${gridLinesSvg}
+        <line x1="${padLeft}" y1="${avgY.toFixed(1)}" x2="${width - padRight}" y2="${avgY.toFixed(1)}" class="svg-avg-line" />
+        <text x="${width - padRight}" y="${Math.max(padTop + 10, avgY - 5).toFixed(1)}" text-anchor="end" class="svg-avg-label">Rata-rata</text>
+        ${barsSvg}
+      </svg>
+    </div>
+  `;
+
+  const tooltip = container.querySelector("#dailyChartTooltip");
+  const rects = container.querySelectorAll(".svg-bar");
+
+  const showDetail = (rect) => {
+    rects.forEach((el) => el.classList.remove("is-selected"));
+    rect.classList.add("is-selected");
+    const date = rect.dataset.date;
+    const total = Number(rect.dataset.total) || 0;
+    const count = Number(rect.dataset.count) || 0;
+    const share = totalMonthExpense > 0 ? ((total / totalMonthExpense) * 100).toFixed(1) : "0.0";
+    if (tooltip) {
+      tooltip.innerHTML = `<strong>${date}</strong> • ${formatRupiah(total)} (${count} transaksi • ${share}% dari bulan ini)`;
+    }
+  };
+
+  rects.forEach((rect) => {
+    rect.addEventListener("mouseenter", () => showDetail(rect));
+    rect.addEventListener("click", () => showDetail(rect));
+  });
 }
 
 function renderBarChartRows(containerId, items, emptyText, barColorClass = "") {
@@ -767,50 +967,25 @@ function renderBarChartRows(containerId, items, emptyText, barColorClass = "") {
   }
 
   const maxVal = Math.max(...items.map((item) => item.total), 1);
+  const grandTotal = items.reduce((s, item) => s + item.total, 0) || 1;
 
   items.forEach((item) => {
-    const pct = Math.max(2, (item.total / maxVal) * 100);
+    const pctWidth = Math.max(3, (item.total / maxVal) * 100);
+    const sharePct = ((item.total / grandTotal) * 100).toFixed(1);
     const row = document.createElement("div");
     row.className = "bar-row";
     row.innerHTML = `
       <div class="bar-meta">
         <span class="bar-label" title="${item.label}">${item.label}</span>
+        <span class="bar-share muted">${sharePct}%</span>
         <strong class="bar-value">${formatRupiah(item.total)}</strong>
       </div>
       <div class="bar-track">
-        <div class="bar-fill ${barColorClass}" style="width: ${Math.min(pct, 100)}%"></div>
+        <div class="bar-fill ${barColorClass}" style="width: ${Math.min(pctWidth, 100)}%"></div>
       </div>
     `;
     container.appendChild(row);
   });
-}
-
-function renderDailyExpenseChart() {
-  const monthExpenses = allTransactions.filter(
-    (tx) => tx.flow === "expense" && tx.monthKey === selectedMonth
-  );
-
-  const byDateMap = new Map();
-  monthExpenses.forEach((tx) => {
-    const tgl = tx.date || `${selectedMonth}-01`;
-    const prev = byDateMap.get(tgl) || 0;
-    byDateMap.set(tgl, prev + (Number(tx.amount) || 0));
-  });
-
-  // Urutkan tanggal dari awal ke akhir bulan agar puncak pengeluaran mudah dibaca
-  const sortedDates = Array.from(byDateMap.entries())
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([dateStr, total]) => ({
-      label: dateStr,
-      total
-    }));
-
-  renderBarChartRows(
-    "dailyExpenseChart",
-    sortedDates,
-    `Belum ada pengeluaran tercatat pada bulan ${selectedMonth}.`,
-    "bar-fill-daily"
-  );
 }
 
 function renderCategoryExpenseChart() {
@@ -831,13 +1006,9 @@ function renderCategoryExpenseChart() {
     groupedMap.set(key, prev + (Number(tx.amount) || 0));
   });
 
-  // Urutkan dari nominal terbesar agar kategori/sub-kategori paling boros langsung terlihat
   const sortedItems = Array.from(groupedMap.entries())
     .sort((a, b) => b[1] - a[1])
-    .map(([label, total]) => ({
-      label,
-      total
-    }));
+    .map(([label, total]) => ({ label, total }));
 
   renderBarChartRows(
     "categoryExpenseChart",

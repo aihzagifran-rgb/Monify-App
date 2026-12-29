@@ -95,11 +95,17 @@
 
         <!-- Visual Grafik Batang Pengeluaran Bulanan -->
         <article class="card">
-          <div class="card-header">
-            <h3>Grafik Pengeluaran per Tanggal</h3>
-            <p class="muted">Menampilkan total nominal pengeluaran harian pada bulan terpilih untuk memantau puncak pengeluaran.</p>
+          <div class="card-header space-between wrap-header">
+            <div>
+              <h3>Grafik Pengeluaran per Tanggal</h3>
+              <p class="muted">Ritme pengeluaran harian pada bulan terpilih (klik/sentuh batang untuk detail).</p>
+            </div>
+            <div class="chart-toggle-group" role="group" aria-label="Mode skala grafik harian">
+              <button type="button" id="btnScaleCompressed" class="btn btn-primary btn-sm active">Kompresi Puncak</button>
+              <button type="button" id="btnScaleLinear" class="btn btn-outline btn-sm">Linear</button>
+            </div>
           </div>
-          <div id="dailyExpenseChart" class="bar-chart-list"></div>
+          <div id="dailyExpenseChart" class="svg-chart-wrap"></div>
         </article>
 
         <article class="card">
