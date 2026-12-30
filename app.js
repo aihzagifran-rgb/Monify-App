@@ -87,6 +87,21 @@ function usernameToEmail(username) {
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function setSyncStatus(text, isError = false) {
+  const badge = document.getElementById("syncStatus");
+  if (!badge) return;
+  badge.textContent = text;
+  badge.classList.toggle("text-danger", isError);
+}
 
 // =========================================================================
 // 4. AUTENTIKASI (SIGN IN & REGISTER)
@@ -335,30 +350,73 @@ document.getElementById("expenseForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentUser) return;
 
+  const form = e.currentTarget;
+  const submitBtn = form.querySelector('button[type="submit"]');
+  const amountInput = document.getElementById("expenseAmount");
+  const dateInput = document.getElementById("expenseDate");
+  const noteInput = document.getElementById("expenseNote");
+
   const catObj = allCategories.find((c) => c.id === expenseCategorySelect.value);
   const subCategory = expenseSubCategorySelect.value || "Umum";
-  const amount = Number(document.getElementById("expenseAmount").value);
-  const date = document.getElementById("expenseDate").value;
-  const note = document.getElementById("expenseNote").value.trim() || subCategory;
+  const rawAmount = String(amountInput.value ?? "").trim().replace(",", ".");
+  const amount = Number(rawAmount);
+  const date = dateInput.value;
+  const note = noteInput.value.trim() || subCategory;
 
-  if (!catObj || !Number.isFinite(amount) || amount <= 0 || !date) return;
+  amountInput.setCustomValidity("");
 
-  await addDoc(collection(db, "users", currentUser.uid, "transactions"), {
-    flow: "expense",
-    categoryId: catObj.id,
-    categoryName: catObj.name,
-    subCategory,
-    amount,
-    date,
-    monthKey: date.slice(0, 7),
-    note,
-    createdAt: serverTimestamp()
-  });
+  if (!catObj) {
+    setSyncStatus?.("Pilih kategori terlebih dahulu", true);
+    return;
+  }
+  if (!Number.isFinite(amount) || amount <= 0) {
+    amountInput.setCustomValidity("Masukkan nominal lebih dari 0.");
+    amountInput.reportValidity();
+    return;
+  }
+  if (!date) {
+    setSyncStatus?.("Tanggal pengeluaran wajib diisi", true);
+    return;
+  }
 
-  e.target.reset();
-  document.getElementById("expenseDate").value = todayISO();
-  updateSubCategoryOptions();
+  const normalizedAmount = Number.isInteger(amount)
+    ? amount
+    : Math.round(amount * 100) / 100;
+
+  if (submitBtn) submitBtn.disabled = true;
+  setSyncStatus?.("Menyimpan...");
+
+  try {
+    await addDoc(collection(db, "users", currentUser.uid, "transactions"), {
+      flow: "expense",
+      categoryId: catObj.id,
+      categoryName: catObj.name,
+      subCategory,
+      amount: normalizedAmount,
+      date,
+      monthKey: date.slice(0, 7),
+      note,
+      createdAt: serverTimestamp()
+    });
+
+    const selectedCatId = expenseCategorySelect.value;
+    const selectedSubCat = expenseSubCategorySelect.value;
+    const selectedDate = dateInput.value;
+
+    form.reset();
+    expenseCategorySelect.value = selectedCatId;
+    updateSubCategoryOptions();
+    if (selectedSubCat) expenseSubCategorySelect.value = selectedSubCat;
+    dateInput.value = selectedDate || todayISO();
+    setSyncStatus?.("Tersinkronisasi");
+  } catch (err) {
+    console.error("Gagal menyimpan pengeluaran:", err);
+    setSyncStatus?.("Gagal menyimpan (cek koneksi)", true);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
 });
+
 
 // Tambah Kategori & Target Baru
 document.getElementById("categoryForm").addEventListener("submit", async (e) => {
@@ -669,17 +727,33 @@ function renderTransactionTable() {
     const isIncome = tx.flow === "income";
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${tx.date}</td>
+      <td>${escapeHtml(tx.date)}</td>
       <td><span class="${isIncome ? "text-success" : "text-danger"}"><strong>${isIncome ? "Pemasukan" : "Pengeluaran"}</strong></span></td>
-      <td>${tx.categoryName}${tx.subCategory && tx.subCategory !== "-" ? ` / ${tx.subCategory}` : ""}</td>
-      <td>${tx.note || "-"}</td>
+      <td>${escapeHtml(tx.categoryName)}${tx.subCategory && tx.subCategory !== "-" ? ` / ${escapeHtml(tx.subCategory)}` : ""}</td>
+      <td>${escapeHtml(tx.note || "-")}</td>
       <td class="text-right ${isIncome ? "text-success" : "text-danger"}"><strong>${isIncome ? "+" : "-"} ${formatRupiah(tx.amount)}</strong></td>
-      <td class="text-center"><button type="button" class="btn btn-outline btn-sm" data-del-tx="${tx.id}">Hapus</button></td>
+      <td class="text-center">
+        <div class="primer-actions" style="justify-content: center;">
+          <button type="button" class="btn btn-outline btn-sm" data-edit-tx="${escapeHtml(tx.id)}">Edit</button>
+          <button type="button" class="btn btn-danger btn-sm" data-del-tx="${escapeHtml(tx.id)}">Hapus</button>
+        </div>
+      </td>
     `;
+
+    tr.querySelector("[data-edit-tx]").addEventListener("click", () => {
+      openEditTransaction(tx.id);
+    });
 
     tr.querySelector("[data-del-tx]").addEventListener("click", async () => {
       if (!confirm("Hapus transaksi ini?")) return;
-      await deleteDoc(doc(db, "users", currentUser.uid, "transactions", tx.id));
+      try {
+        setSyncStatus("Menghapus...");
+        await deleteDoc(doc(db, "users", currentUser.uid, "transactions", tx.id));
+        setSyncStatus("Tersinkronisasi");
+      } catch (err) {
+        console.error("Gagal menghapus transaksi:", err);
+        setSyncStatus("Gagal menghapus transaksi", true);
+      }
     });
 
     tbody.appendChild(tr);
@@ -1017,3 +1091,136 @@ function renderCategoryExpenseChart() {
     "bar-fill-cat"
   );
 }
+// =========================================================================
+// 11. BATCH 2: EDIT TRANSAKSI (PANEL #editTxPanel)
+// =========================================================================
+const editTxPanel = document.getElementById("editTxPanel");
+const editTxForm = document.getElementById("editTxForm");
+const editTxIdInput = document.getElementById("editTxId");
+const editTxCategorySelect = document.getElementById("editTxCategory");
+const editTxSubCategorySelect = document.getElementById("editTxSubCategory");
+const editTxAmountInput = document.getElementById("editTxAmount");
+const editTxDateInput = document.getElementById("editTxDate");
+const editTxNoteInput = document.getElementById("editTxNote");
+
+function populateEditTxSubCategories(catId, selectedSub = "") {
+  if (!editTxSubCategorySelect) return;
+  const catObj = allCategories.find((c) => c.id === catId);
+  const subs = Array.isArray(catObj?.subs) && catObj.subs.length
+    ? catObj.subs
+    : ["Umum"];
+
+  editTxSubCategorySelect.innerHTML = subs
+    .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
+    .join("");
+
+  if (selectedSub && subs.includes(selectedSub)) {
+    editTxSubCategorySelect.value = selectedSub;
+  } else if (selectedSub && selectedSub !== "-") {
+    const opt = document.createElement("option");
+    opt.value = selectedSub;
+    opt.textContent = selectedSub;
+    editTxSubCategorySelect.appendChild(opt);
+    editTxSubCategorySelect.value = selectedSub;
+  }
+}
+
+function openEditTransaction(txId) {
+  const tx = allTransactions.find((item) => item.id === txId);
+  if (!tx || !editTxPanel) return;
+
+  editTxIdInput.value = tx.id;
+  editTxAmountInput.value = Number(tx.amount) || "";
+  editTxDateInput.value = tx.date || todayISO();
+  editTxNoteInput.value = tx.note || "";
+
+  const isExpense = tx.flow === "expense";
+  editTxCategorySelect.disabled = !isExpense;
+  editTxSubCategorySelect.disabled = !isExpense;
+
+  if (isExpense) {
+    editTxCategorySelect.innerHTML = allCategories
+      .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)
+      .join("");
+    const matchedCat = allCategories.find(
+      (c) => c.id === tx.categoryId || c.name === tx.categoryName
+    );
+    const chosenCatId = matchedCat?.id || allCategories[0]?.id || "";
+    editTxCategorySelect.value = chosenCatId;
+    populateEditTxSubCategories(chosenCatId, tx.subCategory || "Umum");
+  } else {
+    editTxCategorySelect.innerHTML = `<option value="">Pemasukan</option>`;
+    editTxSubCategorySelect.innerHTML = `<option value="">${escapeHtml(
+      tx.subCategory && tx.subCategory !== "-" ? tx.subCategory : tx.categoryName || "Saldo"
+    )}</option>`;
+  }
+
+  editTxPanel.classList.remove("hidden");
+  editTxPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+editTxCategorySelect?.addEventListener("change", () => {
+  populateEditTxSubCategories(editTxCategorySelect.value);
+});
+
+document.getElementById("cancelEditTxBtn")?.addEventListener("click", () => {
+  editTxForm?.reset();
+  editTxPanel?.classList.add("hidden");
+});
+
+editTxForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const txId = editTxIdInput.value;
+  const tx = allTransactions.find((item) => item.id === txId);
+  if (!tx) return;
+
+  const submitBtn = editTxForm.querySelector('button[type="submit"]');
+  const rawAmount = String(editTxAmountInput.value ?? "").trim().replace(",", ".");
+  const amount = Number(rawAmount);
+  const date = editTxDateInput.value;
+  const note = editTxNoteInput.value.trim();
+
+  editTxAmountInput.setCustomValidity("");
+  if (!Number.isFinite(amount) || amount <= 0 || !date) {
+    editTxAmountInput.setCustomValidity("Masukkan nominal lebih dari 0.");
+    editTxAmountInput.reportValidity();
+    return;
+  }
+
+  const normalizedAmount = Number.isInteger(amount)
+    ? amount
+    : Math.round(amount * 100) / 100;
+
+  const payload = {
+    amount: normalizedAmount,
+    date,
+    monthKey: date.slice(0, 7),
+    note: note || tx.subCategory || tx.categoryName || "Transaksi"
+  };
+
+  if (tx.flow === "expense") {
+    const catObj = allCategories.find((c) => c.id === editTxCategorySelect.value);
+    if (catObj) {
+      payload.categoryId = catObj.id;
+      payload.categoryName = catObj.name;
+    }
+    payload.subCategory = editTxSubCategorySelect.value || "Umum";
+  }
+
+  if (submitBtn) submitBtn.disabled = true;
+  setSyncStatus("Menyimpan perubahan...");
+
+  try {
+    await updateDoc(doc(db, "users", currentUser.uid, "transactions", txId), payload);
+    editTxForm.reset();
+    editTxPanel.classList.add("hidden");
+    setSyncStatus("Tersinkronisasi");
+  } catch (err) {
+    console.error("Gagal mengupdate transaksi:", err);
+    setSyncStatus("Gagal menyimpan perubahan", true);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+});

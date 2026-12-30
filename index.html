@@ -175,7 +175,15 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="expenseAmount">Nominal (Rp)</label>
-                  <input type="number" id="expenseAmount" min="1" step="1000" placeholder="Masukkan Nominal" required />
+                  <input
+                    type="number"
+                    id="expenseAmount"
+                    min="1"
+                    step="any"
+                    inputmode="numeric"
+                    placeholder="Masukkan Nominal"
+                    required
+                  />
                 </div>
                 <div class="form-group">
                   <label for="expenseDate">Tanggal</label>
@@ -251,7 +259,7 @@
         <article class="card">
           <div class="card-header space-between wrap-header">
             <div>
-              <h3>6. Jejak Transaksi Bulan Terpilih</h3>
+              <h3>Jejak Transaksi Bulan Terpilih</h3>
               <small id="txFilterSummary" class="muted">Menampilkan semua transaksi bulan ini</small>
             </div>
             <span id="txCountBadge" class="badge">0 transaksi</span>
@@ -275,6 +283,43 @@
               <button type="button" id="resetTxFilterBtn" class="btn btn-outline btn-sm">Reset Filter</button>
             </div>
           </div>
+                <!-- Panel Edit Transaksi -->
+      <div id="editTxPanel" class="edit-cat-box hidden">
+        <div class="edit-cat-header">
+          <strong>Edit Transaksi</strong>
+          <button type="button" id="cancelEditTxBtn" class="btn btn-outline btn-sm">Batal</button>
+        </div>
+        <form id="editTxForm" class="stack-form">
+          <input type="hidden" id="editTxId" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="editTxCategory">Kategori</label>
+              <select id="editTxCategory"></select>
+            </div>
+            <div class="form-group">
+              <label for="editTxSubCategory">Sub-Kategori</label>
+              <select id="editTxSubCategory"></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="editTxAmount">Nominal (Rp)</label>
+              <input type="number" id="editTxAmount" min="1" step="any" inputmode="numeric" required />
+            </div>
+            <div class="form-group">
+              <label for="editTxDate">Tanggal</label>
+              <input type="date" id="editTxDate" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="editTxNote">Catatan Singkat</label>
+            <input type="text" id="editTxNote" placeholder="Catatan transaksi" />
+          </div>
+          <div class="edit-cat-actions">
+            <button type="submit" class="btn btn-success btn-sm">Simpan Perubahan</button>
+          </div>
+        </form>
+      </div>
 
           <div class="table-responsive">
             <table class="tx-table">
