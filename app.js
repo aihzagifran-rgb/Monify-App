@@ -1224,3 +1224,88 @@ editTxForm?.addEventListener("submit", async (e) => {
     if (submitBtn) submitBtn.disabled = false;
   }
 });
+
+// --- Quick Preset Nominal (#expenseAmount) ---
+const expensePresetBar = document.getElementById("expensePresetBar");
+const expenseAmountInput = document.getElementById("expenseAmount");
+
+expensePresetBar?.addEventListener("click", (e) => {
+  const addBtn = e.target.closest("[data-preset-add]");
+  const resetBtn = e.target.closest("[data-preset-reset]");
+  if (!expenseAmountInput) return;
+
+  if (addBtn) {
+    const delta = Number(addBtn.dataset.presetAdd) || 0;
+    const current = Number(expenseAmountInput.value) || 0;
+    expenseAmountInput.value = current + delta;
+    expenseAmountInput.dispatchEvent(new Event("input", { bubbles: true }));
+  } else if (resetBtn) {
+    expenseAmountInput.value = "";
+  }
+});
+// =========================================================================
+// 12. BATCH 2: EXPORT CADANGAN (CSV & JSON)
+// =========================================================================
+function getMonthExportRows() {
+  return allTransactions
+    .filter((tx) => tx.monthKey === selectedMonth)
+    .map((tx) => ({
+      id: tx.id,
+      date: tx.date || "",
+      monthKey: tx.monthKey || selectedMonth,
+      flow: tx.flow || "",
+      categoryId: tx.categoryId || "",
+      categoryName: tx.categoryName || "",
+      subCategory: tx.subCategory || "",
+      amount: Number(tx.amount) || 0,
+      note: tx.note || ""
+    }));
+}
+
+function downloadFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function csvCell(val) {
+  const str = String(val ?? "").replaceAll('"', '""');
+  return `"${str}"`;
+}
+
+document.getElementById("exportCsvBtn")?.addEventListener("click", () => {
+  const rows = getMonthExportRows();
+  const headers = [
+    "id", "date", "monthKey", "flow",
+    "categoryId", "categoryName", "subCategory", "amount", "note"
+  ];
+  const lines = [
+    headers.join(","),
+    ...rows.map((r) => headers.map((h) => csvCell(r[h])).join(","))
+  ];
+  downloadFile(
+    `monify-transaksi-${selectedMonth}.csv`,
+    lines.join("\n"),
+    "text/csv;charset=utf-8;"
+  );
+});
+
+document.getElementById("exportJsonBtn")?.addEventListener("click", () => {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    monthKey: selectedMonth,
+    categoriesCount: allCategories.length,
+    transactions: getMonthExportRows()
+  };
+  downloadFile(
+    `monify-backup-${selectedMonth}.json`,
+    JSON.stringify(payload, null, 2),
+    "application/json"
+  );
+});

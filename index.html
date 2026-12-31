@@ -184,6 +184,13 @@
                     placeholder="Masukkan Nominal"
                     required
                   />
+                  <div class="primer-actions" id="expensePresetBar" style="margin-top: 6px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-outline btn-sm" data-preset-add="10000">+10rb</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-preset-add="25000">+25rb</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-preset-add="50000">+50rb</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-preset-add="100000">+100rb</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-preset-reset="1">Reset</button>
+                  </div>
                 </div>
                 <div class="form-group">
                   <label for="expenseDate">Tanggal</label>
@@ -281,6 +288,8 @@
             </div>
             <div class="tx-filter-reset">
               <button type="button" id="resetTxFilterBtn" class="btn btn-outline btn-sm">Reset Filter</button>
+              <button type="button" class="btn btn-outline btn-sm" id="exportCsvBtn">Export CSV</button>
+              <button type="button" class="btn btn-outline btn-sm" id="exportJsonBtn">Export JSON</button>
             </div>
           </div>
                 <!-- Panel Edit Transaksi -->
